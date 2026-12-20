@@ -31,3 +31,11 @@ This is an unauthenticated test service. Restrict access where possible, monitor
 - Ranking prefers preferred labels and applies vocabulary bonuses. Identical URIs in different graphs remain separate for provenance.
 
 After rebuilding and deploying in Rahti, reload tools in the ChatGPT plugin and test both new tools. Exact matching and batch performance must be verified against the live Fuseki service.
+
+
+## SADAP-D 0.2 evidence
+Search responses include a server-issued UUID (response_id). Exact searches return actual SKOS definitions and languages, including rdf:value nodes, with deterministic selection; absence is null, not an empty or invented definition. Alternatives are retained. The legacy Flask search retains its JSON-array contract.
+
+Call getVocabularySnapshot before and after the SADAP run. It reads actual named graph and scheme/ontology release metadata and returns a canonical metadata fingerprint. RELEASE_METADATA_ONLY is not a content snapshot: vocabulary_snapshot remains null, and SADAP must not use a reviewed cache or claim a controlled repeat.
+To enable ATTESTED_IMMUTABLE only after independently exporting and verifying the complete immutable vocabulary dataset used by BOTH endpoints, set VOCABULARY_IMMUTABLE=true, VOCABULARY_SNAPSHOT_SHA256 to the SHA-256 of that exact frozen dataset export, VOCABULARY_RELEASE_METADATA_SHA256 to the fingerprint returned by the tool, and VOCABULARY_SNAPSHOT_ATTESTATION to the operator's actual verification evidence/locator. Do not set these on a mutable dataset or for an unverified export. The server checks metadata agreement, not the live RDF content hash. Clear the configuration on updates and rebuild the snapshot. No automatic snapshot or expert approval from a software version.
+Deploy via Rahti, reload MCP tools and test all three search routes and getVocabularySnapshot. The snapshot claims apply to searchConcepts only when the Flask upstream is the same verified immutable dataset.
