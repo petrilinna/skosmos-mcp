@@ -47,4 +47,21 @@ class Test(unittest.TestCase):
         r=self.s.searchConcepts("wheat")
         self.assertTrue(r["response_id"])
         self.assertEqual(r["results"][0]["definition"],"mock")
+    def test_semantic_proxy_preserves_response(self):
+        inp={"text_a":"kala","text_b":"ahven"}
+        response={"operation":"text-similarity","inputs":inp,"response_id":"synthetic-server-id","result":{"status":"MEASURED","similarity":0.8}}
+        def request(url,**kwargs):
+            self.assertTrue(url.endswith("/text-similarity"))
+            self.assertEqual(kwargs["json"],inp)
+            return Response(response)
+        self.s.requests.post=request
+        self.assertEqual(self.s.calculateTextSimilarity(**inp),response)
+    def test_unavailable_semantic_proxy(self):
+        self.s.requests.post=lambda *a,**kw: (_ for _ in ()).throw(RuntimeError("synthetic transport error"))
+        r=self.s.calculateConceptDistance("https://x/a","https://x/g","https://x/b","https://x/g")
+        self.assertEqual(r["status"],"NOT_CHECKED")
+        self.assertNotIn("response_id",r)
+    def test_mismatched_response_rejected(self):
+        self.s.requests.post=lambda *a,**kw:Response({"operation":"wrong","inputs":{},"response_id":"wrong"})
+        self.assertEqual(self.s.getSemanticModelInfo()["status"],"NOT_CHECKED")
 if __name__=="__main__":unittest.main()

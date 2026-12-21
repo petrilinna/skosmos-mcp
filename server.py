@@ -172,8 +172,56 @@ SELECT DISTINCT ?graph ?resource ?predicate ?value WHERE {
     return {"response_id":str(uuid.uuid4()),"vocabulary_snapshot":"sha256:"+pin if valid else None,
             "snapshot_status":"ATTESTED_IMMUTABLE" if valid else "RELEASE_METADATA_ONLY",
             "release_metadata_sha256":metadata_sha,**metadata,
+            "endpoint_sha256":hashlib.sha256(SPARQL_API.encode()).hexdigest(),
             "attestation":attestation if valid else None,
             "scope":"Actual release metadata; content digest is an operator attestation of an externally verified frozen export, not a live graph-content hash."}
+
+# Phase F: computation in SkosmosAPI, transparent MCP transport.
+SEMANTIC_API = os.getenv("SEMANTIC_API", FLASK_API.rsplit("/", 1)[0] + "/semantic")
+
+def _semantic(operation: str, inputs: dict) -> dict:
+    token = os.getenv("SEMANTIC_API_TOKEN")
+    headers={"X-Semantic-Token": token} if token else {}
+    try:
+        response=requests.post(SEMANTIC_API.rstrip("/")+"/"+operation, json=inputs, headers=headers, timeout=(5,140))
+        response.raise_for_status()
+        result=response.json()
+    except Exception:
+        # Never invent a service UUID or numerical result.
+        return {"status":"NOT_CHECKED","reason":"Semantic API unavailable or request rejected","operation":operation,"inputs":inputs}
+    if not isinstance(result,dict) or result.get("operation")!=operation or result.get("inputs")!=inputs or not result.get("response_id"):
+        return {"status":"NOT_CHECKED","reason":"Invalid or mismatched semantic API response","operation":operation,"inputs":inputs}
+    return result
+
+@mcp.tool()
+def getSemanticModelInfo() -> dict:
+    """Get actual configured embedding model, revision, package versions and availability."""
+    return _semantic("model-info",{})
+
+@mcp.tool()
+def calculateTextSimilarity(text_a: str, text_b: str) -> dict:
+    """Compute real multilingual embedding cosine similarity; not probability of equivalence. Do not send sensitive/raw observation values."""
+    return _semantic("text-similarity",{"text_a":text_a,"text_b":text_b})
+
+@mcp.tool()
+def getConceptHierarchy(uri: str, graph: str, max_depth: int=12) -> dict:
+    """Retrieve actual direct SKOS hierarchy from the specified named graph. Incomplete traversal is NOT_CHECKED."""
+    return _semantic("hierarchy",{"uri":uri,"graph":graph,"max_depth":max_depth})
+
+@mcp.tool()
+def calculateConceptDistance(uri_a: str, graph_a: str, uri_b: str, graph_b: str, max_depth: int=12, include_ic: bool=False) -> dict:
+    """Calculate ancestor path distance and Wu-Palmer; optional intrinsic Resnik and Lin. Cross-graph, cycles or incomplete closure do not yield invented scores."""
+    return _semantic("distance",{"uri_a":uri_a,"graph_a":graph_a,"uri_b":uri_b,"graph_b":graph_b,"max_depth":max_depth,"include_ic":include_ic})
+
+@mcp.tool()
+def rankSemanticCandidates(query: str, candidates: list[dict]) -> dict:
+    """Rank 1–25 actual returned search candidates by cosine. Each needs uri, graph, response_id, label, definition (or null), label_language, definition_language. No URI approval. Use context description without raw observations."""
+    return _semantic("rank",{"query":query,"candidates":candidates})
+
+@mcp.tool()
+def searchSemanticConcepts(query: str, top_k: int=10) -> dict:
+    """Optional exact vector search over an explicitly deployed frozen corpus index. NOT_CHECKED if not configured. Candidate results are not source-equivalence proof."""
+    return _semantic("search",{"query":query,"top_k":top_k})
 
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")
