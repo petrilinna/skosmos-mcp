@@ -43,3 +43,12 @@ Deploy via Rahti, reload MCP tools and test all three search routes and getVocab
 ## SADAP-F-0.1
 The numerical algorithms execute in petrilinna/skosmosapi, not in MCP. After deploying the updated API with SEMANTIC_ENABLED=true, deploy this revision, set SEMANTIC_API (defaults to FLASK_API's sibling /semantic), set matching SEMANTIC_API_TOKEN only if configured on the API, and reload MCP tools. Keep existing searchExact/searchExactBatch/searchConcepts/snapshot unchanged. Six new tools: getSemanticModelInfo, calculateTextSimilarity, getConceptHierarchy, calculateConceptDistance, rankSemanticCandidates, searchSemanticConcepts. Full upstream envelopes pass through unchanged, failures return explicit NOT_CHECKED with no made-up server response ID. getVocabularySnapshot now also includes the configured SPARQL endpoint digest; this is not a frozen content hash.
 Test kala/ahven and kala/tulivuori with actual model; expected broadly nearer vs farther, not preassigned numeric scores. Use actual URI/graph pairs for graph comparisons. The optional index needs a separately exported and built corpus. Never put raw observations or secrets in scoring queries. The MCP test route is still unauthenticated; restrict it as noted above; API token by itself does not secure an exposed MCP route.
+
+### F9 semantic matrix
+Redeploy the matching F9 skosmosapi and MCP image, then reload tool discovery.
+Call calculateSemanticMatrix(texts_a=["air temperature","relative humidity","volcano"],
+texts_b=null); verify actual MEASURED result, symmetric 3×3 matrix (unit diagonal
+for nontruncated texts), pinned model and server response ID, not predefined
+numerical scores. Test rectangular texts_b=["temperature","wind speed"] and
+confirm shape 3×2. If service is unavailable, explicit NOT_CHECKED; do not make up
+scores. Never send raw observations or sensitive field labels.

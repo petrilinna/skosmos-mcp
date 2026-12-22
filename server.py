@@ -223,6 +223,11 @@ def searchSemanticConcepts(query: str, top_k: int=10) -> dict:
     """Optional exact vector search over an explicitly deployed frozen corpus index. NOT_CHECKED if not configured. Candidate results are not source-equivalence proof."""
     return _semantic("search",{"query":query,"top_k":top_k})
 
+@mcp.tool()
+def calculateSemanticMatrix(texts_a: list[str], texts_b: list[str] | None = None) -> dict:
+    """Compute real cosine matrix of up to 20 unique source descriptions per axis. Null texts_b means square. No raw observation values or sensitive fields. Truncated pairs are null; no semantic equivalence claims."""
+    return _semantic("matrix",{"texts_a":texts_a,"texts_b":texts_b})
+
 if __name__ == "__main__":
     mcp.run(transport="streamable-http")
 

@@ -56,6 +56,15 @@ class Test(unittest.TestCase):
             return Response(response)
         self.s.requests.post=request
         self.assertEqual(self.s.calculateTextSimilarity(**inp),response)
+    def test_matrix_proxy(self):
+        inp={"texts_a":["fish","volcano"],"texts_b":None}
+        response={"operation":"matrix","inputs":inp,"response_id":"synthetic","result":{"status":"MEASURED","matrix":[[1,0],[0,1]]}}
+        def request(url,**kwargs):
+            self.assertTrue(url.endswith("/matrix"));self.assertEqual(kwargs["json"],inp);return Response(response)
+        self.s.requests.post=request
+        self.assertEqual(self.s.calculateSemanticMatrix(inp["texts_a"]),response)
+        self.s.requests.post=lambda *a,**kw: (_ for _ in ()).throw(RuntimeError("synthetic transport error"))
+        self.assertEqual(self.s.calculateSemanticMatrix(inp["texts_a"])["status"],"NOT_CHECKED")
     def test_unavailable_semantic_proxy(self):
         self.s.requests.post=lambda *a,**kw: (_ for _ in ()).throw(RuntimeError("synthetic transport error"))
         r=self.s.calculateConceptDistance("https://x/a","https://x/g","https://x/b","https://x/g")
